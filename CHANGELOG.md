@@ -1,3 +1,24 @@
+# [2.2.0](https://github.com/fevrax/datamorph/compare/v2.1.0...v2.2.0) (2026-11-18)
+
+
+### Features
+
+* **workspace:** simplify the editor welcome state ([78d37b2](https://github.com/fevrax/datamorph/commit/78d37b2adf481f7b8c48211c10c862a29dea21d0))
+
+# [2.1.0](https://github.com/fevrax/datamorph/compare/v2.0.1...v2.1.0) (2026-11-18)
+
+
+### Features
+
+* **editor:** support plain text and line-end timestamp hints ([bfccc07](https://github.com/fevrax/datamorph/commit/bfccc07f54fd0386bb9410ba07f01a11046c8976))
+
+## [2.0.1](https://github.com/fevrax/datamorph/compare/v2.0.0...v2.0.1) (2026-11-18)
+
+
+### Bug Fixes
+
+* **proto:** renumber enum values ([51e5806](https://github.com/fevrax/datamorph/commit/51e5806db98eb5826b892af3d8b4384ee0e9210c)), closes [#18](https://github.com/fevrax/datamorph/issues/18)
+
 # [2.0.0](https://github.com/fevrax/datamorph/compare/v1.29.1...v2.0.0) (2026-10-26)
 
 
