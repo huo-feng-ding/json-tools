@@ -183,7 +183,8 @@ class ChromeExtensionListener {
 
   /**
    * 打开JSON Tools并传递数据：
-   * 已打开时在已有页面中新建标签页，否则接管当前标签页。
+   * 已打开时在已有页面中新建标签页并关闭浏览器里的 JSON 标签页，
+   * 否则接管当前标签页。
    */
   async openJsonToolsWithJson(jsonData, sourceUrl, tabId) {
     try {
@@ -204,12 +205,13 @@ class ChromeExtensionListener {
         }
       });
 
-      // 已有 JSON Tools 页面时保留第三方标签页，
-      // 由已打开的页面通过 chrome.storage.onChanged 新建标签页展示数据。
+      // 已有 JSON Tools 页面时，数据交给已打开的页面通过 chrome.storage.onChanged
+      // 新建标签页展示；浏览器里的 JSON 标签页只作为检测载体，交接后关闭。
       const openTab = await this.findOpenJsonToolsTab(tabId);
 
       if (openTab) {
         await this.focusJsonToolsTab(openTab);
+        await this.closeSourceJsonTab(tabId, sourceUrl);
         console.log(`已在已打开的 JSON Tools 中新建标签页: ${sourceUrl}`);
         return;
       }
@@ -244,6 +246,42 @@ class ChromeExtensionListener {
     } catch (error) {
       console.error('查找已打开的 JSON Tools 页面失败:', error);
       return null;
+    }
+  }
+
+  /**
+   * 关闭只用于检测 JSON 的第三方标签页。
+   * 用户已在该标签页中跳到别的地址或标签页已消失时保持原样。
+   */
+  async closeSourceJsonTab(tabId, sourceUrl) {
+    try {
+      const tab = await chrome.tabs.get(tabId);
+
+      if (tab?.url && !this.isSameDocumentUrl(tab.url, sourceUrl)) {
+        return;
+      }
+
+      await chrome.tabs.remove(tabId);
+    } catch (error) {
+      // 标签页可能已被用户关闭，忽略即可
+      console.debug('关闭 JSON 标签页时跳过:', error);
+    }
+  }
+
+  /**
+   * 比较两个地址是否指向同一页面（忽略片段标识符）
+   */
+  isSameDocumentUrl(url, sourceUrl) {
+    try {
+      const current = new URL(url);
+      const source = new URL(sourceUrl);
+      return (
+        current.origin === source.origin &&
+        current.pathname === source.pathname &&
+        current.search === source.search
+      );
+    } catch {
+      return false;
     }
   }
 

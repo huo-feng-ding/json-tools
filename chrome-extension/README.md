@@ -5,7 +5,7 @@ Datamorph（JSON Tools）的 MV3 扩展：在浏览器直接打开返回 JSON �
 ## 行为
 
 - **扩展未打开**：接管当前标签页，用 Datamorph 展示 JSON。
-- **扩展已打开**：保留第三方标签页，聚焦已打开的 Datamorph，并在其工作区新建标签页展示 JSON。
+- **扩展已打开**：在已打开的 Datamorph 工作区新建标签页展示 JSON，并关闭浏览器里的第三方 JSON 标签页。
 - JSON 检测由 `background.js` 在标签页加载完成时通过 `chrome.scripting.executeScript` 执行，扩展不注入常驻内容脚本。
 - 设置页可关闭自动打开：`chrome://extensions` -> 扩展详情 -> 扩展程序选项，开关存储在 `chrome.storage.local.autoOpenJson`。
 
@@ -24,7 +24,7 @@ pnpm build:extension
 | 文件 | 作用 |
 |---|---|
 | `manifest.json` | MV3 清单：模块化 Service Worker、storage/scripting 权限 |
-| `background.js` | 检测 JSON 页面；已打开插件时聚焦并交接数据，否则接管当前标签页 |
+| `background.js` | 检测 JSON 页面；已打开插件时聚焦、交接数据并关闭第三方 JSON 标签页，否则接管当前标签页 |
 | `options.html` / `options.js` | 自动打开开关 |
 | `build.js` | 构建主应用、复制产物、提取内联脚本 |
 | `vite.extension.config.ts` | 扩展专用 Vite 配置（移除 PWA） |
@@ -41,4 +41,4 @@ pnpm build:extension
 
 - 扩展页面无法注册 Service Worker，PWA 在扩展构建中被移除。
 - MV3 CSP 为 `script-src 'self'`，`build.js` 会把 `index.html` 中的内联脚本提取为外部文件。
-- 第三方页面保持原样时（已打开插件的情况），数据通过 `chrome.storage.session` 交接，运行中的插件页通过 `chrome.storage.onChanged` 即时消费。
+- 第三方页面只作为检测载体：已打开插件时交接完成后会被关闭，数据通过 `chrome.storage.session` 交给运行中的插件页，由 `chrome.storage.onChanged` 即时消费。
