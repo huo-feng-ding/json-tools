@@ -1,4 +1,7 @@
-import { useTabMetadata } from "@/store/useTabMetadata";
+import { errorText } from "@/i18n/diagnostics";
+import { t } from "@/i18n";
+import { useLocale } from "@/i18n/useLocale";
+import { getTabDisplayTitle, useTabMetadata } from "@/store/useTabMetadata";
 import { memo, useEffect, useRef, useState, useImperativeHandle } from "react";
 import { ContextMenu } from "radix-ui";
 import {
@@ -12,6 +15,7 @@ import {
   Binary,
   FilePlus,
   RefreshCw,
+  Sparkles,
 } from "lucide-react";
 import {
   Button,
@@ -30,16 +34,19 @@ import {
 import { useTabStore } from "@/store/useTabStore";
 import { useSettingsStore } from "@/store/useSettingsStore";
 import { globalShortcutListener } from "@/utils/shortcut";
+import { isImeComposing } from "@/utils/ime";
 import { validateAndDecodeBase64 } from "@/utils/base64";
 import { JsonSample } from "@/utils/jsonSample";
 import toast from "@/utils/toast";
 import { DATA_FILE_ACCEPT } from "@/utils/dataFormats";
+import { useNamingTabKeys } from "@/services/tabAutoNaming";
 import {
   WorkspaceNavigationTrigger,
   WorkspaceSearchTrigger,
 } from "@/components/workspace/WorkspaceActions";
 export interface DynamicTabsRef {
   getPositionTop: () => number;
+  openImportDialog: (type: "url" | "base64") => void;
 }
 export interface DynamicTabsProps {
   ref?: React.Ref<DynamicTabsRef>;
@@ -52,7 +59,7 @@ export async function importFiles(files: File[]) {
     try {
       useTabStore.getState().addTab(file.name, await file.text());
     } catch (error) {
-      toast.error("无法读取文件", String(error));
+      toast.error(t("无法读取文件"), errorText(error));
     }
   }
 }
@@ -62,11 +69,16 @@ function DynamicTabs({
   onClose,
   onUrlRefresh,
 }: DynamicTabsProps) {
+  useLocale();
   const tabs = useTabMetadata();
+  const namingTabs = useNamingTabKeys();
   const active = useTabStore((s) => s.activeTabKey);
   const { newTabShortcut, closeTabShortcut } = useSettingsStore();
   const root = useRef<HTMLDivElement>(null);
   const file = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const composingRef = useRef(false);
+  const openingDialogRef = useRef(false);
   const [dialog, setDialog] = useState<
     "url" | "base64" | "rename" | "refresh" | null
   >(null);
@@ -79,6 +91,7 @@ function DynamicTabs({
     ref,
     () => ({
       getPositionTop: () => root.current?.getBoundingClientRect().bottom || 0,
+      openImportDialog: (type) => open(type),
     }),
     [],
   );
@@ -120,13 +133,23 @@ function DynamicTabs({
     };
   }, [newTabShortcut, closeTabShortcut]);
   useEffect(() => () => request.current?.abort(), []);
+  const closeDialog = () => {
+    request.current?.abort();
+    composingRef.current = false;
+    setDialog(null);
+  };
   const open = (type: typeof dialog, key = "") => {
+    composingRef.current = false;
+    openingDialogRef.current = Boolean(type);
     setTarget(key);
+    const targetTab = store.getTabByKey(key);
     setInput(
       type === "rename"
-        ? store.getTabByKey(key)?.title || ""
+        ? targetTab
+          ? getTabDisplayTitle(targetTab)
+          : ""
         : type === "refresh"
-          ? String(store.getTabByKey(key)?.extraData?.url || "")
+          ? String(targetTab?.extraData?.url || "")
           : "",
     );
     setDialog(type);
@@ -134,13 +157,16 @@ function DynamicTabs({
   async function submit() {
     try {
       if (dialog === "rename") {
-        store.renameTab(target, input);
+        const nextTitle = (inputRef.current?.value ?? input).trim();
+        if (!nextTitle) return;
+        store.renameTab(target, nextTitle);
+        composingRef.current = false;
         setDialog(null);
         return;
       }
       if (dialog === "base64") {
         const result = validateAndDecodeBase64(input);
-        if (!result.success) throw new Error(result.error || "Base64 无效");
+        if (!result.success) throw new Error(result.error || t("Base64 无效"));
         store.addTab("decoded.json", result.decoded);
         setDialog(null);
         return;
@@ -148,7 +174,7 @@ function DynamicTabs({
       setBusy(true);
       const url = new URL(input);
       if (!["http:", "https:"].includes(url.protocol))
-        throw new Error("请输入 HTTP 或 HTTPS 地址");
+        throw new Error(t("请输入 HTTP 或 HTTPS 地址"));
       request.current?.abort();
       const controller = new AbortController();
       request.current = controller;
@@ -162,8 +188,8 @@ function DynamicTabs({
           store.updateTabContent(target, text);
           onUrlRefresh?.(target);
         } else {
-          store.addTab(before.title + " · 最新数据", text, { url: input });
-          toast.warning("原文件已变化，已在新标签打开最新数据");
+          store.addTab(`${before.title} · 最新数据`, text, { url: input });
+          toast.warning(t("原文件已变化，已在新标签打开最新数据"));
         }
       } else
         store.addTab(url.pathname.split("/").pop() || "remote.json", text, {
@@ -172,7 +198,7 @@ function DynamicTabs({
       setDialog(null);
     } catch (error) {
       if ((error as Error).name !== "AbortError")
-        toast.error("操作失败", (error as Error).message);
+        toast.error(t("操作失败"), errorText(error));
     } finally {
       setBusy(false);
     }
@@ -186,7 +212,7 @@ function DynamicTabs({
       <Button
         isIconOnly
         variant="ghost"
-        aria-label="新建文档"
+        aria-label={t("新建文档")}
         className="mx-1"
         onPress={() => store.addTab()}
       >
@@ -205,7 +231,7 @@ function DynamicTabs({
       />
       <div
         role="tablist"
-        aria-label="工作区标签"
+        aria-label={t("工作区标签")}
         className="flex min-w-0 flex-1 self-stretch overflow-x-auto"
       >
         {tabs.map((tab) => (
@@ -222,15 +248,25 @@ function DynamicTabs({
                   className="flex min-w-0 flex-1 items-center gap-2 py-2.5"
                 >
                   {tab.kind === "document" ? (
-                    <Braces className="size-3.5 shrink-0 text-primary" />
+                    namingTabs.has(tab.key) ? (
+                      <Sparkles
+                        aria-hidden="true"
+                        className="size-3.5 shrink-0 animate-pulse text-primary"
+                      />
+                    ) : (
+                      <Braces
+                        aria-hidden="true"
+                        className="size-3.5 shrink-0 text-primary"
+                      />
+                    )
                   ) : (
-                    <Blocks className="size-3.5 shrink-0" />
+                    <Blocks aria-hidden="true" className="size-3.5 shrink-0" />
                   )}
                   <span className="truncate">{tab.title}</span>
                 </button>
                 {Boolean(tab.extraData?.url) && (
                   <button
-                    aria-label={`刷新 ${tab.title}`}
+                    aria-label={t("刷新 {0}", { 0: tab.title })}
                     onClick={() => open("refresh", tab.key)}
                     className="rounded p-0.5 hover:bg-accent"
                   >
@@ -238,7 +274,7 @@ function DynamicTabs({
                   </button>
                 )}
                 <button
-                  aria-label={`关闭 ${tab.title}`}
+                  aria-label={t("关闭 {0}", { 0: tab.title })}
                   className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
                   onClick={() => {
                     store.closeTab(tab.key);
@@ -250,39 +286,47 @@ function DynamicTabs({
               </div>
             </ContextMenu.Trigger>
             <ContextMenu.Portal>
-              <ContextMenu.Content className="z-50 min-w-40 rounded-lg border bg-popover p-1 text-[13px] shadow-lg">
+              <ContextMenu.Content
+                onCloseAutoFocus={(event) => {
+                  if (openingDialogRef.current) {
+                    event.preventDefault();
+                    openingDialogRef.current = false;
+                  }
+                }}
+                className="z-50 min-w-40 rounded-lg border bg-popover p-1 text-[13px] shadow-lg"
+              >
                 {[
-                  ["重命名", () => open("rename", tab.key)],
+                  [t("重命名"), () => open("rename", tab.key)],
                   [
-                    "关闭",
+                    t("关闭"),
                     () => {
                       store.closeTab(tab.key);
                       onClose?.([tab.key]);
                     },
                   ],
                   [
-                    "关闭其他标签",
+                    t("关闭其他标签"),
                     () => {
                       const closed = store.closeOtherTabs(tab.key);
                       onClose?.(closed);
                     },
                   ],
                   [
-                    "关闭左侧标签",
+                    t("关闭左侧标签"),
                     () => {
                       const closed = store.closeLeftTabs(tab.key);
                       onClose?.(closed);
                     },
                   ],
                   [
-                    "关闭右侧标签",
+                    t("关闭右侧标签"),
                     () => {
                       const closed = store.closeRightTabs(tab.key);
                       onClose?.(closed);
                     },
                   ],
                   [
-                    "关闭全部标签",
+                    t("关闭全部标签"),
                     () => {
                       const closed = store.closeAllTabs();
                       onClose?.(closed);
@@ -306,7 +350,7 @@ function DynamicTabs({
         <WorkspaceSearchTrigger />
         <Dropdown>
           <DropdownTrigger>
-            <Button isIconOnly variant="ghost" aria-label="导入与新建">
+            <Button isIconOnly variant="ghost" aria-label={t("导入与新建")}>
               <ChevronDown />
             </Button>
           </DropdownTrigger>
@@ -315,25 +359,25 @@ function DynamicTabs({
               startContent={<FilePlus className="size-4" />}
               onPress={() => store.addTab()}
             >
-              空白文档
+              {t("空白文档")}
             </DropdownItem>
             <DropdownItem
               startContent={<Upload className="size-4" />}
               onPress={() => file.current?.click()}
             >
-              导入文件
+              {t("导入文件")}
             </DropdownItem>
             <DropdownItem
               startContent={<Link className="size-4" />}
               onPress={() => open("url")}
             >
-              从 URL 导入
+              {t("从 URL 导入")}
             </DropdownItem>
             <DropdownItem
               startContent={<Binary className="size-4" />}
               onPress={() => open("base64")}
             >
-              从 Base64 导入
+              {t("从 Base64 导入")}
             </DropdownItem>
             <DropdownItem
               onPress={() =>
@@ -345,66 +389,76 @@ function DynamicTabs({
                 )
               }
             >
-              打开示例数据
+              {t("打开示例数据")}
             </DropdownItem>
           </DropdownMenu>
         </Dropdown>
       </div>
-      <Modal
-        isOpen={!!dialog}
-        onClose={() => {
-          request.current?.abort();
-          setDialog(null);
-        }}
-      >
-        <ModalContent>
+      <Modal isOpen={!!dialog} onClose={closeDialog}>
+        <ModalContent
+          onEscapeKeyDown={(event) => {
+            if (composingRef.current) {
+              event.preventDefault();
+            }
+          }}
+        >
           <ModalHeader>
             {dialog === "rename"
-              ? "重命名文件"
+              ? t("重命名文件")
               : dialog === "base64"
-                ? "从 Base64 导入"
+                ? t("从 Base64 导入")
                 : dialog === "refresh"
-                  ? "刷新远程文件"
-                  : "从 URL 导入"}
+                  ? t("刷新远程文件")
+                  : t("从 URL 导入")}
           </ModalHeader>
           <ModalBody>
             {dialog === "refresh" && (
               <p className="mb-3 text-sm text-muted-foreground">
-                最新内容将替换当前文档，替换前的内容会保留在历史记录中。
+                {t("最新内容将替换当前文档，替换前的内容会保留在历史记录中。")}
               </p>
             )}
             {dialog === "base64" ? (
               <Textarea
-                aria-label="Base64 内容"
+                aria-label={t("Base64 内容")}
                 value={input}
                 onValueChange={setInput}
                 minRows={6}
               />
             ) : (
               <Input
-                aria-label={dialog === "rename" ? "文件名称" : "URL 地址"}
+                ref={inputRef}
+                aria-label={dialog === "rename" ? t("文件名称") : t("URL 地址")}
                 placeholder={
                   dialog === "rename"
-                    ? "文件名称"
+                    ? t("文件名称")
                     : "https://example.com/data.json"
                 }
                 value={input}
                 onValueChange={setInput}
+                onCompositionStart={() => {
+                  composingRef.current = true;
+                }}
+                onCompositionEnd={(e) => {
+                  composingRef.current = false;
+                  setInput(e.currentTarget.value);
+                }}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && !busy) void submit();
+                  if (isImeComposing(e, composingRef.current)) return;
+                  if (
+                    e.key === "Enter" &&
+                    !busy &&
+                    (inputRef.current?.value ?? input).trim()
+                  ) {
+                    e.preventDefault();
+                    void submit();
+                  }
                 }}
               />
             )}
           </ModalBody>
           <ModalFooter>
-            <Button
-              variant="ghost"
-              onPress={() => {
-                request.current?.abort();
-                setDialog(null);
-              }}
-            >
-              取消
+            <Button variant="ghost" onPress={closeDialog}>
+              {t("取消")}
             </Button>
             <Button
               color="primary"
@@ -413,10 +467,10 @@ function DynamicTabs({
               onPress={() => void submit()}
             >
               {dialog === "rename"
-                ? "保存"
+                ? t("保存")
                 : dialog === "refresh"
-                  ? "刷新"
-                  : "导入"}
+                  ? t("刷新")
+                  : t("导入")}
             </Button>
           </ModalFooter>
         </ModalContent>

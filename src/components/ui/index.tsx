@@ -1,3 +1,5 @@
+import { t } from "@/i18n";
+import { useLocale } from "@/i18n/useLocale";
 import React, {
   Children,
   createContext,
@@ -19,6 +21,7 @@ import {
 } from "radix-ui";
 import { Check, ChevronDown, LoaderCircle, X } from "lucide-react";
 import { cva } from "class-variance-authority";
+import { isImeComposing } from "@/utils/ime";
 import { cn } from "./utils";
 export { cn } from "./utils";
 
@@ -203,6 +206,7 @@ export function Input({
   onChange,
   ...props
 }: InputProps) {
+  useLocale();
   const generated = useId();
   const id = props.id || generated;
   return (
@@ -239,7 +243,7 @@ export function Input({
         {isClearable && props.value && (
           <button
             type="button"
-            aria-label="清空输入"
+            aria-label={t("清空输入")}
             onClick={() => {
               onClear?.();
               onValueChange?.("");
@@ -413,10 +417,11 @@ export function Spinner({
   size?: string;
   color?: string;
 }) {
+  useLocale();
   return (
     <span
       role="status"
-      aria-label={label || "加载中"}
+      aria-label={label || t("加载中")}
       className={cn(
         "inline-flex items-center gap-2 text-muted-foreground",
         className,
@@ -442,9 +447,10 @@ export function Avatar({
   className?: string;
   size?: string;
 }) {
+  useLocale();
   return src ? (
     <img
-      alt={name || "头像"}
+      alt={name || t("头像")}
       src={src}
       className={cn("size-7 rounded-full", className)}
     />
@@ -563,10 +569,13 @@ export function Modal({
 export function ModalContent({
   children,
   className,
+  onEscapeKeyDown,
   ...props
 }: Omit<React.HTMLAttributes<HTMLDivElement>, "children"> & {
   children?: React.ReactNode | ((close: () => void) => React.ReactNode);
+  onEscapeKeyDown?: (event: KeyboardEvent) => void;
 }) {
+  useLocale();
   const modal = useContext(ModalContext);
   return (
     <DialogPrimitive.Portal>
@@ -575,6 +584,13 @@ export function ModalContent({
         {...props}
         aria-labelledby={modal.titleId}
         aria-describedby={undefined}
+        onEscapeKeyDown={(event) => {
+          if (isImeComposing(event)) {
+            event.preventDefault();
+            return;
+          }
+          onEscapeKeyDown?.(event);
+        }}
         className={cn(
           "fixed left-1/2 top-1/2 z-[101] flex max-h-[88dvh] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl",
           modal.size === "5xl"
@@ -591,7 +607,7 @@ export function ModalContent({
         {typeof children === "function" ? children(modal.close) : children}
         <DialogPrimitive.Close
           className="absolute right-3 top-3 rounded-md p-1 text-muted-foreground hover:bg-accent"
-          aria-label="关闭"
+          aria-label={t("关闭")}
         >
           <X className="size-4" />
         </DialogPrimitive.Close>

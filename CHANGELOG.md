@@ -1,3 +1,71 @@
+## [2.9.2](https://github.com/fevrax/datamorph/compare/v2.9.1...v2.9.2) (2026-11-23)
+
+
+### Bug Fixes
+
+* **tabs:** support Chinese IME composition when renaming tabs ([02fffc8](https://github.com/fevrax/datamorph/commit/02fffc84be6222a3146269e9ccfa7425e53d5b71)), closes [#35](https://github.com/fevrax/datamorph/issues/35)
+
+## [2.9.1](https://github.com/fevrax/datamorph/compare/v2.9.0...v2.9.1) (2026-11-22)
+
+
+### Bug Fixes
+
+* **ai:** set proxy_ssl_verify_depth for upstream TLS chains ([cb8a4ed](https://github.com/fevrax/datamorph/commit/cb8a4ed545da32c5641b268c319d419c2d42217f)), closes [#32](https://github.com/fevrax/datamorph/issues/32)
+
+# [2.9.0](https://github.com/fevrax/datamorph/compare/v2.8.0...v2.9.0) (2026-11-22)
+
+
+### Features
+
+* **editor:** style inline decoder hints as translucent line-end pills ([f90d03c](https://github.com/fevrax/datamorph/commit/f90d03cb917511a41e7361ef1b0b1d6efada7d49)), closes [#31](https://github.com/fevrax/datamorph/issues/31)
+
+# [2.8.0](https://github.com/fevrax/datamorph/compare/v2.7.0...v2.8.0) (2026-11-22)
+
+
+### Features
+
+* **workspace:** redesign editor welcome page with interactive morph preview ([6006365](https://github.com/fevrax/datamorph/commit/600636562dfd8a901cd2f2c82bb14847c9c04314))
+
+# [2.7.0](https://github.com/fevrax/datamorph/compare/v2.6.0...v2.7.0) (2026-11-22)
+
+
+### Features
+
+* **utools:** limit cmds per feature and support 5+ char arbitrary text entry ([1022b27](https://github.com/fevrax/datamorph/commit/1022b27f6cfd9d7b962404b442c2fcbc09a1afc3))
+
+# [2.6.0](https://github.com/fevrax/datamorph/compare/v2.5.0...v2.6.0) (2026-11-22)
+
+
+### Features
+
+* **ai:** support a configured site model list ([07600cf](https://github.com/fevrax/datamorph/commit/07600cfed5518d56fc331211181df7b65f2a8007))
+
+# [2.5.0](https://github.com/fevrax/datamorph/compare/v2.4.0...v2.5.0) (2026-11-22)
+
+
+### Features
+
+* **workspace:** default New Tab numbering and optional AI tab naming ([203bf80](https://github.com/fevrax/datamorph/commit/203bf800957784a3d56b003d02eb0add411fb32d))
+
+# [2.4.0](https://github.com/fevrax/datamorph/compare/v2.3.0...v2.4.0) (2026-11-22)
+
+
+### Bug Fixes
+
+* **i18n:** preserve JSON hover copy label ([1e6d4d0](https://github.com/fevrax/datamorph/commit/1e6d4d0a6a6c150c10f8cf03ec7d29a45db17d7b))
+
+
+### Features
+
+* **i18n:** add English and Simplified Chinese UI ([5f4c7c7](https://github.com/fevrax/datamorph/commit/5f4c7c770c3fb8f8c71fa0bc4bd2635b6d95a7c6))
+
+# [2.3.0](https://github.com/fevrax/datamorph/compare/v2.2.0...v2.3.0) (2026-11-22)
+
+
+### Features
+
+* **workspace:** add read-only JSON column view ([f56ca71](https://github.com/fevrax/datamorph/commit/f56ca71a7de6596efdd588e5b1dc2ba330d8cd23))
+
 # [2.2.0](https://github.com/fevrax/datamorph/compare/v2.1.0...v2.2.0) (2026-11-18)
 
 

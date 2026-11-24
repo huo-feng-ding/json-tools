@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import * as monaco from "monaco-editor";
 import { attachSmartDisplay, detachSmartDisplay } from "./smartDisplayEngine";
 import {
@@ -7,6 +8,7 @@ import {
   type DecoderKind,
   type DecodedToken,
 } from "./detectors";
+import { formatDecoderPillText } from "./hintFormatting";
 import { useSettingsStore } from "@/store/useSettingsStore";
 import { OPEN_TIME_ZONE_EVENT, resolveTimeZone } from "@/utils/timeZone";
 import clipboard from "@/utils/clipboard";
@@ -133,32 +135,52 @@ export function updateDecoder(
   }
   const tokens = scan(entry).filter((t) => t.kind === kind);
   const model = editor.getModel()!;
-  const lineEnd = kind === "timestamp" && model.getLanguageId() === "plaintext";
-  const lineHints = new Map<number, string[]>();
-  const hint = (content: string): monaco.editor.InjectedTextOptions => ({
-    content: "  " + content,
-    inlineClassName: "json-decoded-hint",
-    cursorStops: monaco.editor.InjectedTextCursorStops.None,
-  });
-  const decorations: monaco.editor.IModelDeltaDecoration[] = tokens.map((t) => {
-    if (lineEnd) {
-      const labels = lineHints.get(t.line) || [];
-      labels.push(t.decoded);
-      lineHints.set(t.line, labels);
+  const isPlainText = model.getLanguageId() === "plaintext";
+  const lineValues = new Map<number, string[]>();
+  const decorations: monaco.editor.IModelDeltaDecoration[] = tokens.map(
+    (token) => {
+      const labels = lineValues.get(token.line) || [];
+      labels.push(token.decoded);
+      lineValues.set(token.line, labels);
+      return {
+        range: new monaco.Range(
+          token.line,
+          token.start + 1,
+          token.line,
+          token.end + 1,
+        ),
+        options: {
+          inlineClassName: `json-decoded-value json-decoded-value-${kind}`,
+        },
+      };
+    },
+  );
+  const imageLabel = kind === "image" ? t("图片") : undefined;
+  for (const [line, values] of lineValues) {
+    if (
+      !isPlainText &&
+      kind !== "timestamp" &&
+      values.length > 2 &&
+      model.getLineLength(line) > 800
+    ) {
+      continue;
     }
-    return {
-      range: new monaco.Range(t.line, t.start + 1, t.line, t.end + 1),
-      options: {
-        inlineClassName: "json-decoded-value",
-        after: kind === "timestamp" && !lineEnd ? hint(t.decoded) : undefined,
-      },
-    };
-  });
-  for (const [line, labels] of lineHints) {
+    const text = formatDecoderPillText(kind, values, {
+      plainText: isPlainText,
+      imageLabel,
+    });
+    if (!text) continue;
     const column = model.getLineMaxColumn(line);
     decorations.push({
       range: new monaco.Range(line, column, line, column),
-      options: { showIfCollapsed: true, after: hint(labels.join(" · ")) },
+      options: {
+        showIfCollapsed: true,
+        after: {
+          content: ` ${text} `,
+          inlineClassName: `json-decoded-hint json-decoded-pill json-decoded-pill-${kind}`,
+          cursorStops: monaco.editor.InjectedTextCursorStops.None,
+        },
+      },
     });
   }
   collection.set(decorations);
@@ -193,11 +215,21 @@ function escapeMarkdown(text: string) {
   return text.replace(/[\\`*_{}\[\]()<>#+.!|]/g, "\\$&");
 }
 const titles = {
-  timestamp: "时间戳",
-  base64: "Base64 解码",
-  unicode: "Unicode 解码",
-  url: "URL 解码",
-  image: "图片预览",
+  get timestamp() {
+    return t("时间戳");
+  },
+  get base64() {
+    return t("Base64 解码");
+  },
+  get unicode() {
+    return t("Unicode 解码");
+  },
+  get url() {
+    return t("URL 解码");
+  },
+  get image() {
+    return t("图片预览");
+  },
 };
 
 function dismissDecoderHovers() {
@@ -222,7 +254,7 @@ export function registerDecoderProviders() {
   monaco.editor.registerCommand(
     "datamorph.copyDecoded",
     (_accessor, value: string) => {
-      if (typeof value === "string") void clipboard.copy(value, "已复制");
+      if (typeof value === "string") void clipboard.copy(value, t("已复制"));
     },
   );
   monaco.editor.registerCommand(
@@ -273,30 +305,44 @@ export function registerDecoderProviders() {
           position.lineNumber,
           matches[0].end + 1,
         ),
-        contents: matches.flatMap((t) => {
-          const args = encodeURIComponent(JSON.stringify([t.decoded]));
+        contents: matches.flatMap((token) => {
+          const args = encodeURIComponent(JSON.stringify([token.decoded]));
           return [
             {
               value:
                 "**" +
-                titles[t.kind] +
+                titles[token.kind] +
                 "**" +
-                (t.kind === "timestamp"
-                  ? ` · ${escapeMarkdown(resolveTimeZone(useSettingsStore.getState().timestampTimeZone))} · [切换时区](command:datamorph.selectTimeZone)`
+                (token.kind === "timestamp"
+                  ? t(" · {0} · [切换时区](command:datamorph.selectTimeZone)", {
+                      0: escapeMarkdown(
+                        resolveTimeZone(
+                          useSettingsStore.getState().timestampTimeZone,
+                        ),
+                      ),
+                    })
                   : ""),
               isTrusted: { enabledCommands: ["datamorph.selectTimeZone"] },
             },
-            t.kind === "image"
+            token.kind === "image"
               ? {
-                  value: `[打开图片预览](command:datamorph.previewImage?${args})`,
+                  value: t(
+                    "[打开图片预览](command:datamorph.previewImage?{0})",
+                    { 0: args },
+                  ),
                   isTrusted: { enabledCommands: ["datamorph.previewImage"] },
                 }
-              : { value: escapeMarkdown(t.decoded.slice(0, 12000)) },
+              : { value: escapeMarkdown(token.decoded.slice(0, 12000)) },
             {
               value:
-                `[复制](command:datamorph.copyDecoded?${args}) · [新标签打开](command:datamorph.openDecoded?${args})` +
-                (/^https?:\/\//i.test(t.decoded)
-                  ? ` · [打开链接](command:datamorph.openLink?${args})`
+                t(
+                  "[复制](command:datamorph.copyDecoded?{0}) · [新标签打开](command:datamorph.openDecoded?{1})",
+                  { 0: args, 1: args },
+                ) +
+                (/^https?:\/\//i.test(token.decoded)
+                  ? t(" · [打开链接](command:datamorph.openLink?{0})", {
+                      0: args,
+                    })
                   : ""),
               isTrusted: {
                 enabledCommands: [
@@ -312,7 +358,10 @@ export function registerDecoderProviders() {
     },
   });
   useSettingsStore.subscribe((state, previous) => {
-    if (state.timestampTimeZone !== previous.timestampTimeZone)
+    if (
+      state.timestampTimeZone !== previous.timestampTimeZone ||
+      state.locale !== previous.locale
+    )
       dismissDecoderHovers();
     refreshGlobalDecoders();
   });

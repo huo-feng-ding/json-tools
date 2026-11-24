@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import toast from "@/utils/toast";
 import { LOCAL_TIME_ZONE, normalizeTimeZone } from "@/utils/timeZone";
 // useSettingsStore.ts
@@ -5,6 +6,11 @@ import { create } from "zustand";
 import { devtools, subscribeWithSelector } from "zustand/middleware";
 
 import { StorageManager } from "@/lib/storage/StorageManager";
+import {
+  normalizeLocale,
+  setLocalePreference,
+  type Locale,
+} from "@/i18n/locale";
 
 const storageManager = new StorageManager();
 
@@ -19,6 +25,8 @@ export type MonacoEditorCDN = "local" | "cdn";
 
 // 全局设置状态接口
 export interface SettingsState {
+  locale?: Locale;
+  setInterfaceLocale: (locale: Locale) => Promise<void>;
   // 侧边栏展开状态
   expandSidebar: boolean;
   // Monaco 编辑器 CDN 配置
@@ -44,6 +52,8 @@ export interface SettingsState {
   closeTabShortcut: string;
   // 本地数据持久化开关
   persistentDataEnabled: boolean;
+  // AI 自动命名标签开关
+  aiAutoTabNamingEnabled: boolean;
 
   // Actions
   setExpandSidebar: (value: boolean) => void;
@@ -63,6 +73,7 @@ export interface SettingsState {
   setNewTabShortcut: (value: string) => void;
   setCloseTabShortcut: (value: string) => void;
   setPersistentDataEnabled: (value: boolean) => void;
+  setAiAutoTabNamingEnabled: (value: boolean) => void;
   setSettings: (settings: Partial<SettingsState>) => void;
   syncSettingsStore: () => Promise<void>;
 }
@@ -71,6 +82,11 @@ export const useSettingsStore = create<SettingsState>()(
   subscribeWithSelector(
     devtools(
       (set) => ({
+        locale: undefined,
+        setInterfaceLocale: async (locale) => {
+          set({ locale });
+          await flushSettingsStore().catch(reportSettingsSaveError);
+        },
         // 初始状态
         expandSidebar: true,
         monacoEditorCDN: "local",
@@ -89,6 +105,7 @@ export const useSettingsStore = create<SettingsState>()(
         newTabShortcut: "Ctrl+Shift+T",
         closeTabShortcut: "Ctrl+Shift+W",
         persistentDataEnabled: true,
+        aiAutoTabNamingEnabled: false,
 
         // Actions 实现
         setExpandSidebar: (value: boolean) => set({ expandSidebar: value }),
@@ -121,18 +138,27 @@ export const useSettingsStore = create<SettingsState>()(
           set({ closeTabShortcut: value }),
         setPersistentDataEnabled: (value: boolean) =>
           set({ persistentDataEnabled: value }),
+        setAiAutoTabNamingEnabled: (value: boolean) =>
+          set({ aiAutoTabNamingEnabled: value }),
         setSettings: (settings: Partial<SettingsState>) => set(settings),
         // 从存储同步设置数据
-        syncSettingsStore: async () => {
-          const settings = await storageManager.get<SettingsState>(DB_SETTINGS);
-
-          if (settings) {
-            set({
-              ...settings,
-              timestampTimeZone: normalizeTimeZone(settings.timestampTimeZone),
-            });
-          }
-        },
+        syncSettingsStore: () =>
+          (settingsHydration ??= (async () => {
+            const settings =
+              await storageManager.get<SettingsState>(DB_SETTINGS);
+            if (settings) {
+              set({
+                ...settings,
+                locale: normalizeLocale(settings.locale),
+                timestampTimeZone: normalizeTimeZone(
+                  settings.timestampTimeZone,
+                ),
+                aiAutoTabNamingEnabled: Boolean(
+                  settings.aiAutoTabNamingEnabled,
+                ),
+              });
+            }
+          })()),
       }),
       { name: "settingsStore", enabled: true },
     ),
@@ -140,12 +166,14 @@ export const useSettingsStore = create<SettingsState>()(
 );
 
 const DB_SETTINGS = "settings";
+let settingsHydration: Promise<void> | undefined;
 
 // 防抖保存设置到存储
 let settingsSaveTimeout: NodeJS.Timeout;
 const timeout = 1000;
 
 const getPersistedSettings = (settings: SettingsState) => ({
+  locale: settings.locale,
   expandSidebar: settings.expandSidebar,
   monacoEditorCDN: settings.monacoEditorCDN,
   chatStyle: settings.chatStyle,
@@ -163,28 +191,39 @@ const getPersistedSettings = (settings: SettingsState) => ({
   newTabShortcut: settings.newTabShortcut,
   closeTabShortcut: settings.closeTabShortcut,
   persistentDataEnabled: settings.persistentDataEnabled,
+  aiAutoTabNamingEnabled: settings.aiAutoTabNamingEnabled,
 });
 
-const persistSettings = (settings: SettingsState) =>
-  storageManager.set(DB_SETTINGS, getPersistedSettings(settings));
+let pendingWrite = Promise.resolve();
+
+function persistSettings(settings: SettingsState): Promise<void> {
+  const data = getPersistedSettings(settings);
+  const write = pendingWrite.then(() => storageManager.set(DB_SETTINGS, data));
+  pendingWrite = write.catch(() => {});
+  return write;
+}
+
+function reportSettingsSaveError(error: unknown) {
+  console.error("Settings save failed", error);
+  toast.error(
+    t("设置未能保存到本地"),
+    t("当前设置仍在本窗口生效，请检查可用存储空间。"),
+  );
+}
 
 export async function flushSettingsStore(): Promise<void> {
   clearTimeout(settingsSaveTimeout);
   await persistSettings(useSettingsStore.getState());
 }
 
+useSettingsStore.subscribe((state) => state.locale, setLocalePreference);
+
 useSettingsStore.subscribe(
   (state) => state,
   (settings) => {
     clearTimeout(settingsSaveTimeout);
     settingsSaveTimeout = setTimeout(() => {
-      void persistSettings(settings).catch((error) => {
-        console.error("Settings save failed", error);
-        toast.error(
-          "设置未能保存到本地",
-          "当前设置仍在本窗口生效，请检查可用存储空间。",
-        );
-      });
+      void persistSettings(settings).catch(reportSettingsSaveError);
     }, timeout);
   },
 );
