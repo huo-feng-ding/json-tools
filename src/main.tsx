@@ -15,6 +15,7 @@ import "@/styles/globals.css";
 import DefaultLayout from "@/layouts/default";
 import { FontSizeManager } from "@/components/FontSizeManager";
 import UtoolsListener from "@/services/utoolsListener";
+import { buildTarget, isUtoolsAvailable } from "@/platform";
 import ChromeExtensionListener from "@/services/chromeExtensionListener";
 import { PWAUpdateManager } from "@/components/pwa/PWAUpdateManager";
 import { TimeZoneDialog } from "@/components/setting/TimeZoneSelector";
@@ -57,6 +58,12 @@ async function startApp() {
   await initializeStorage();
   await useSettingsStore.getState().syncSettingsStore().catch(console.error);
   await useOpenAIConfigStore.getState().syncConfig().catch(console.error);
+  if (buildTarget === "desktop") {
+    const { registerDesktopLifecycle } = await import(
+      "@/platform/desktopLifecycle"
+    );
+    await registerDesktopLifecycle();
+  }
   updateDocumentLanguage();
   subscribeLocale(updateDocumentLanguage);
   ChromeExtensionListener.getInstance().initialize();
@@ -73,7 +80,7 @@ async function startApp() {
             <App />
           </DefaultLayout>
           {/* PWA 更新管理组件 */}
-          <PWAUpdateManager />
+          {buildTarget === "web" && !isUtoolsAvailable && <PWAUpdateManager />}
         </Provider>
       </HashRouter>
     </React.StrictMode>,

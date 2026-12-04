@@ -1,3 +1,34 @@
+# [2.14.0](https://github.com/fevrax/datamorph/compare/v2.13.0...v2.14.0) (2026-12-04)
+
+
+### Bug Fixes
+
+* **desktop:** center the DMG guide on a blue canvas ([7c44b24](https://github.com/fevrax/datamorph/commit/7c44b24ed6e7bf142d7c92973ece4169c5d91f7e))
+* **desktop:** extend DMG background beyond its window bounds ([6aa8b59](https://github.com/fevrax/datamorph/commit/6aa8b5915de7bb9d036fc3bc7f6ab3162b37b09c))
+
+
+### Features
+
+* **desktop:** guide macOS drag-to-install in DMG ([0b1867d](https://github.com/fevrax/datamorph/commit/0b1867d11d9819a7863ec31aa5f64b98d845e03f))
+
+# [2.13.0](https://github.com/fevrax/datamorph/compare/v2.12.0...v2.13.0) (2026-12-04)
+
+
+### Bug Fixes
+
+* **ci:** cross-build macOS arm64 on Intel runners ([d0d5a3c](https://github.com/fevrax/datamorph/commit/d0d5a3c0f4442484aade16ada843ab322640fda9))
+* **desktop:** keep window open when saving fails ([44e921d](https://github.com/fevrax/datamorph/commit/44e921df23e535eda3f0578da37f0be395817b15))
+* **desktop:** verify DMG architecture across Xcode versions ([ef9a960](https://github.com/fevrax/datamorph/commit/ef9a9602f0cee6ddaa7f7c9342161ae9fea601b7))
+* **release:** limit workflow recovery to unpublished drafts ([de8136b](https://github.com/fevrax/datamorph/commit/de8136be07f52806522f189110008fd413fb3641))
+* **release:** recover untagged drafts after main advances ([32cade3](https://github.com/fevrax/datamorph/commit/32cade3df62969c2b5572fa193884e4fc4dc3428))
+* **release:** resume draft uploads and close persistence safely ([fb76195](https://github.com/fevrax/datamorph/commit/fb7619558282a91627eda7b9160f2ea5580539b6))
+
+
+### Features
+
+* **desktop:** add Tauri shell and platform integration ([09654db](https://github.com/fevrax/datamorph/commit/09654db18c262254d99c7607916477f68a401b78))
+* **desktop:** automate installer builds and release publishing ([7f21846](https://github.com/fevrax/datamorph/commit/7f218461ced13c31a1db62376b484080ef6ce4a7))
+
 # [2.12.0](https://github.com/fevrax/datamorph/compare/v2.11.1...v2.12.0) (2026-12-04)
 
 
