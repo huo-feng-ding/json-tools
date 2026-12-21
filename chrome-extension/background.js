@@ -93,8 +93,23 @@ class ChromeExtensionListener {
       const results = await chrome.scripting.executeScript({
         target: { tabId },
         func: () => {
-          // 检查页面内容是否为JSON
-          const content = document.body.innerText || document.body.textContent;
+          // 只处理作为文档直接打开的 JSON。HTML 页面即使可视文本恰好是 JSON，
+          // 或内联了 <script type="application/json"> 状态，也只是网页而不是 JSON 响应。
+          const documentContentType = (document.contentType || '')
+            .split(';')[0]
+            .trim()
+            .toLowerCase();
+
+          if (
+            documentContentType === 'text/html' ||
+            documentContentType === 'application/xhtml+xml'
+          ) {
+            return false;
+          }
+
+          // 只读浏览器实际渲染出来的文本。textContent 会包含 <script>/<style>
+          // 等不可见节点的内容，SPA 的 JSON 初始状态会被误当成 JSON 响应。
+          const content = document.body?.innerText;
           
           if (!content || content.trim().length === 0) {
             return false;
@@ -154,7 +169,24 @@ class ChromeExtensionListener {
       const results = await chrome.scripting.executeScript({
         target: { tabId },
         func: () => {
-          const content = document.body.innerText || document.body.textContent;
+          const documentContentType = (document.contentType || '')
+            .split(';')[0]
+            .trim()
+            .toLowerCase();
+
+          if (
+            documentContentType === 'text/html' ||
+            documentContentType === 'application/xhtml+xml'
+          ) {
+            return null;
+          }
+
+          // 与检测保持一致：只取可见文本，避免把内联 JSON 状态脚本当成数据
+          const content = document.body?.innerText;
+
+          if (!content || content.trim().length === 0) {
+            return null;
+          }
           
           try {
             // 清理内容并尝试解析
@@ -374,3 +406,5 @@ class ChromeExtensionListener {
 // 初始化Chrome扩展监听器
 const chromeExtensionListener = new ChromeExtensionListener();
 chromeExtensionListener.initialize();
+
+export { ChromeExtensionListener };
